@@ -1,0 +1,6 @@
+{
+  "name": "Son Vardiya",
+  "description": "Birim-09: Sessiz Rezonans Merkezi'nde geçen, dokunmatik kontrollü 3D birinci şahıs korku ve bulmaca oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

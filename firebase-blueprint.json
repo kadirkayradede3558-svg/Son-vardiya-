@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Multiplayer Room",
+      "description": "Shared co-op horror session room containing server browser metadata, lobby settings, puzzle progress, open doors, and stalker sync state.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "description": "Firebase Auth UID of the room creator." },
+        "hostName": { "type": "string", "description": "Unique username or display name of the room creator (1-24 chars)." },
+        "roomName": { "type": "string", "description": "Human-readable room name shown in the server browser (1-32 chars)." },
+        "code": { "type": "string", "description": "6-character uppercase alphanumeric invite code." },
+        "status": { "type": "string", "enum": ["LOBBY", "PLAYING", "ESCAPED", "GAME_OVER"] },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "gameMode": { "type": "string", "enum": ["classic", "hardcore"] },
+        "chapter": { "type": "integer", "description": "Game chapter index (1)." },
+        "seed": { "type": "integer", "description": "Deterministic puzzle seed shared by all players." },
+        "memberUids": { "type": "array", "description": "Bounded list of player UIDs in the room (1 to maxPlayers)." },
+        "maxPlayers": { "type": "integer", "description": "Maximum allowed players (2 to 4)." },
+        "hasPassword": { "type": "boolean", "description": "True when room requires a password to join." },
+        "passwordHash": { "type": "string", "description": "Empty string when unlocked, or salted SHA-256 hex digest when locked." },
+        "doorsOpen": { "type": "array", "description": "IDs of currently open hospital doors." },
+        "collectedItems": { "type": "array", "description": "IDs of collected mandatory escape items." },
+        "collectedNotes": { "type": "array", "description": "IDs of read journal books." },
+        "fuseInserted": { "type": "boolean", "description": "True once the spare fuse has been inserted into the breaker box." },
+        "breakerSolved": { "type": "boolean" },
+        "acousticSolved": { "type": "boolean" },
+        "evacSolved": { "type": "boolean" },
+        "alarmActive": { "type": "boolean" },
+        "stalkerX": { "type": "number" },
+        "stalkerZ": { "type": "number" },
+        "stalkerYaw": { "type": "number" },
+        "stalkerState": { "type": "string", "enum": ["PATROL", "INVESTIGATE", "STALK", "CHASE", "SEARCH", "FROZEN"] },
+        "stalkerFrozenUntil": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "hostId", "hostName", "roomName", "code", "status", "difficulty", "gameMode", "chapter",
+        "seed", "memberUids", "maxPlayers", "hasPassword", "passwordHash",
+        "doorsOpen", "collectedItems", "collectedNotes",
+        "fuseInserted", "breakerSolved", "acousticSolved", "evacSolved", "alarmActive",
+        "stalkerX", "stalkerZ", "stalkerYaw", "stalkerState", "stalkerFrozenUntil",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PlayerState": {
+      "title": "Room Player State",
+      "description": "Live position, orientation, flashlight, hiding, and lives state for a single player inside a co-op room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owning player." },
+        "displayName": { "type": "string", "description": "Player display name (1-32 chars)." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs copied from parent room for fast rule checks." },
+        "x": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "eyeY": { "type": "number" },
+        "flashlightOn": { "type": "boolean" },
+        "crouching": { "type": "boolean" },
+        "hiding": { "type": "string", "enum": ["none", "bed", "locker"] },
+        "lives": { "type": "integer" },
+        "colorHex": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "displayName", "memberUids", "x", "z", "yaw", "eyeY",
+        "flashlightOn", "crouching", "hiding", "lives", "colorHex", "updatedAt"
+      ]
+    },
+    "UsernameClaim": {
+      "title": "Unique Username Claim",
+      "description": "Atomic reservation mapping a lowercase username to its owning Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "username": { "type": "string", "description": "Display-cased username (3-16 alphanumeric or underscore chars)." },
+        "usernameLower": { "type": "string", "description": "Lowercase canonical username matching document ID." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "usernameLower", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "User Profile and Presence",
+      "description": "Public player profile showing unique username, online state, and active room invite info.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "usernameLower": { "type": "string" },
+        "online": { "type": "boolean" },
+        "currentRoomCode": { "type": "string" },
+        "currentRoomLocked": { "type": "boolean" },
+        "statusText": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "username", "usernameLower", "online",
+        "currentRoomCode", "currentRoomLocked", "statusText", "updatedAt"
+      ]
+    },
+    "FriendLink": {
+      "title": "Friend Entry",
+      "description": "A saved friend entry inside a player's private friends list.",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string" },
+        "friendUsername": { "type": "string" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["friendUid", "friendUsername", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Co-op horror game rooms, server browser metadata, and shared world/puzzle/stalker state."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerState" },
+      "description": "Real-time player transform and status documents inside a room."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique lowercase username reservation documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public player profile and live online/room presence."
+    },
+    "/users/{userId}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendLink" },
+      "description": "Private friends list owned by userId."
+    }
+  }
+}

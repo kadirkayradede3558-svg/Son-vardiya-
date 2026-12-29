@@ -1,0 +1,287 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 16 && u.matches('^[a-zA-Z0-9_]{3,16}$');
+    }
+
+    function isValidUsernameLower(u) {
+      return u is string && u.size() >= 3 && u.size() <= 16 && u.matches('^[a-z0-9_]{3,16}$');
+    }
+
+    function isBoundedStringList(lst, maxLen) {
+      return lst is list && lst.size() <= maxLen && (lst.size() == 0 || lst[0] is string);
+    }
+
+    function isValidPasswordField(hasPw, pwHash) {
+      return hasPw is bool && pwHash is string && (
+        (!hasPw && pwHash == '') ||
+        (hasPw && pwHash.size() == 64 && pwHash.matches('^[0-9a-f]{64}$'))
+      );
+    }
+
+    function isValidRoom(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24 &&
+        data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 32 &&
+        data.code is string && data.code.size() == 6 && data.code.matches('^[A-Z0-9]{6}$') &&
+        data.status in ['LOBBY', 'PLAYING', 'ESCAPED', 'GAME_OVER'] &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.gameMode in ['classic', 'hardcore'] &&
+        data.chapter is int && data.chapter == 1 &&
+        data.seed is int && data.seed >= 0 && data.seed <= 4294967295 &&
+        data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 4 &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= data.maxPlayers &&
+        data.memberUids[0] is string &&
+        isValidPasswordField(data.hasPassword, data.passwordHash) &&
+        isBoundedStringList(data.doorsOpen, 25) &&
+        isBoundedStringList(data.collectedItems, 6) &&
+        isBoundedStringList(data.collectedNotes, 8) &&
+        data.fuseInserted is bool &&
+        data.breakerSolved is bool &&
+        data.acousticSolved is bool &&
+        data.evacSolved is bool &&
+        data.alarmActive is bool &&
+        data.stalkerX is number && data.stalkerX >= -20 && data.stalkerX <= 200 &&
+        data.stalkerZ is number && data.stalkerZ >= -20 && data.stalkerZ <= 200 &&
+        data.stalkerYaw is number && data.stalkerYaw >= -20 && data.stalkerYaw <= 20 &&
+        data.stalkerState in ['PATROL', 'INVESTIGATE', 'STALK', 'CHASE', 'SEARCH', 'FROZEN'] &&
+        data.stalkerFrozenUntil is int &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlayerState(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+        data.memberUids[0] is string &&
+        data.x is number && data.x >= -20 && data.x <= 200 &&
+        data.z is number && data.z >= -20 && data.z <= 200 &&
+        data.yaw is number && data.yaw >= -20 && data.yaw <= 20 &&
+        data.eyeY is number && data.eyeY >= 0 && data.eyeY <= 5 &&
+        data.flashlightOn is bool &&
+        data.crouching is bool &&
+        data.hiding in ['none', 'bed', 'locker'] &&
+        data.lives is int && data.lives >= 0 && data.lives <= 3 &&
+        data.colorHex is string && data.colorHex.size() == 7 && data.colorHex.matches('^#[0-9a-fA-F]{6}$') &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function roomHasOnlyKeys(data) {
+      return data.keys().hasAll([
+        'hostId', 'hostName', 'roomName', 'code', 'status', 'difficulty', 'gameMode', 'chapter',
+        'seed', 'memberUids', 'maxPlayers', 'hasPassword', 'passwordHash',
+        'doorsOpen', 'collectedItems', 'collectedNotes',
+        'fuseInserted', 'breakerSolved', 'acousticSolved', 'evacSolved', 'alarmActive',
+        'stalkerX', 'stalkerZ', 'stalkerYaw', 'stalkerState', 'stalkerFrozenUntil',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'hostId', 'hostName', 'roomName', 'code', 'status', 'difficulty', 'gameMode', 'chapter',
+        'seed', 'memberUids', 'maxPlayers', 'hasPassword', 'passwordHash',
+        'doorsOpen', 'collectedItems', 'collectedNotes',
+        'fuseInserted', 'breakerSolved', 'acousticSolved', 'evacSolved', 'alarmActive',
+        'stalkerX', 'stalkerZ', 'stalkerYaw', 'stalkerState', 'stalkerFrozenUntil',
+        'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function playerHasOnlyKeys(data) {
+      return data.keys().hasAll([
+        'userId', 'displayName', 'memberUids', 'x', 'z', 'yaw', 'eyeY',
+        'flashlightOn', 'crouching', 'hiding', 'lives', 'colorHex', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId', 'displayName', 'memberUids', 'x', 'z', 'yaw', 'eyeY',
+        'flashlightOn', 'crouching', 'hiding', 'lives', 'colorHex', 'updatedAt'
+      ]);
+    }
+
+    // ─── UNIQUE USERNAME CLAIMS ─────────────────────────────────────────────
+    match /usernames/{usernameLower} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+        isValidUsernameLower(usernameLower) &&
+        incoming().keys().hasAll(['userId', 'username', 'usernameLower', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'username', 'usernameLower', 'createdAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().usernameLower == usernameLower &&
+        isValidUsername(incoming().username) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        !exists(/databases/$(database)/documents/usernames/$(usernameLower));
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // ─── USER PROFILES, PRESENCE & FRIENDS ──────────────────────────────────
+    match /users/{userId} {
+      allow get, list: if isSignedIn();
+
+      allow create, update: if isSignedIn() && isValidId(userId) &&
+        userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'username', 'usernameLower', 'online',
+          'currentRoomCode', 'currentRoomLocked', 'statusText', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'username', 'usernameLower', 'online',
+          'currentRoomCode', 'currentRoomLocked', 'statusText', 'updatedAt'
+        ]) &&
+        incoming().userId == request.auth.uid &&
+        isValidUsername(incoming().username) &&
+        isValidUsernameLower(incoming().usernameLower) &&
+        incoming().online is bool &&
+        incoming().currentRoomCode is string && (
+          incoming().currentRoomCode == '' ||
+          incoming().currentRoomCode.matches('^[A-Z0-9]{6}$')
+        ) &&
+        incoming().currentRoomLocked is bool &&
+        incoming().statusText is string && incoming().statusText.size() <= 32 &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow delete: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+
+      match /friends/{friendUid} {
+        allow read: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+
+        allow create, update: if isSignedIn() && isValidId(userId) && isValidId(friendUid) &&
+          userId == request.auth.uid &&
+          friendUid != request.auth.uid &&
+          incoming().keys().hasAll(['friendUid', 'friendUsername', 'addedAt']) &&
+          incoming().keys().hasOnly(['friendUid', 'friendUsername', 'addedAt']) &&
+          incoming().friendUid == friendUid &&
+          isValidUsername(incoming().friendUsername) &&
+          incoming().addedAt is timestamp && incoming().addedAt <= request.time;
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(friendUid) &&
+          userId == request.auth.uid;
+      }
+    }
+
+    // ─── CO-OP ROOMS & SERVER BROWSER ───────────────────────────────────────
+    match /rooms/{roomId} {
+      // Players can read rooms they belong to OR browse active LOBBY rooms
+      allow get: if isSignedIn() && isValidId(roomId) && (
+        request.auth.uid in existing().memberUids ||
+        existing().status == 'LOBBY'
+      );
+      allow list: if isSignedIn() && (
+        resource.data.status == 'LOBBY' ||
+        request.auth.uid in resource.data.memberUids
+      );
+
+      allow create: if isSignedIn() && isValidId(roomId) &&
+        roomHasOnlyKeys(incoming()) &&
+        isValidRoom(incoming()) &&
+        incoming().hostId == request.auth.uid &&
+        incoming().status == 'LOBBY' &&
+        incoming().memberUids.size() == 1 &&
+        incoming().memberUids[0] == request.auth.uid;
+
+      allow update: if isSignedIn() && isValidId(roomId) &&
+        roomHasOnlyKeys(incoming()) &&
+        isValidRoom(incoming()) &&
+        incoming().hostId == existing().hostId &&
+        incoming().hostName == existing().hostName &&
+        incoming().roomName == existing().roomName &&
+        incoming().code == existing().code &&
+        incoming().seed == existing().seed &&
+        incoming().maxPlayers == existing().maxPlayers &&
+        incoming().chapter == existing().chapter &&
+        incoming().hasPassword == existing().hasPassword &&
+        incoming().passwordHash == existing().passwordHash &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status in ['LOBBY', 'PLAYING'] && (
+          // Action 1: Join lobby (self-add when LOBBY and room has space)
+          (existing().status == 'LOBBY' &&
+            existing().memberUids.size() < existing().maxPlayers &&
+            !(request.auth.uid in existing().memberUids) &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+          // Action 1b: Non-host member leaves room (self-remove)
+          (request.auth.uid in existing().memberUids &&
+            request.auth.uid != existing().hostId &&
+            !(request.auth.uid in incoming().memberUids) &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+          // Action 2: Host starts/updates game mode, difficulty, alarm, or stalker sync
+          (existing().hostId == request.auth.uid &&
+            incoming().memberUids == existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'difficulty', 'gameMode', 'stalkerX', 'stalkerZ', 'stalkerYaw',
+              'stalkerState', 'stalkerFrozenUntil', 'alarmActive', 'updatedAt'
+            ])) ||
+          // Action 3: Any room member syncs shared world interactions (doors, items, notes, fuse, puzzles, freeze)
+          (request.auth.uid in existing().memberUids &&
+            incoming().memberUids == existing().memberUids &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'doorsOpen', 'collectedItems', 'collectedNotes',
+              'fuseInserted', 'breakerSolved', 'acousticSolved', 'evacSolved', 'alarmActive',
+              'stalkerFrozenUntil', 'stalkerState', 'updatedAt'
+            ])) ||
+          // Action 4: Host finishes game from PLAYING
+          (existing().hostId == request.auth.uid &&
+            incoming().memberUids == existing().memberUids &&
+            incoming().status in ['ESCAPED', 'GAME_OVER'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+          request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+          playerId == request.auth.uid &&
+          playerHasOnlyKeys(incoming()) &&
+          isValidPlayerState(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+
+        allow update: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+          playerId == request.auth.uid &&
+          existing().userId == request.auth.uid &&
+          playerHasOnlyKeys(incoming()) &&
+          isValidPlayerState(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'memberUids', 'x', 'z', 'yaw', 'eyeY',
+            'flashlightOn', 'crouching', 'hiding', 'lives', 'colorHex', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+          (playerId == request.auth.uid || existing().userId == request.auth.uid);
+      }
+    }
+  }
+}
